@@ -32,13 +32,33 @@ JSON Array Structure Required:
   try {
     if (activeProvider === 'ollama') {
       const url = 'http://localhost:11434';
-      const response = await axios.post(`${url}/api/generate`, {
+      const response = await axios.post(`${url}/api/chat`, {
         model: ollamaModel || 'llama3', 
-        prompt: inputPrompt,
-        stream: false,
-        format: "json" // Force JSON format response native to Ollama
+        messages: [
+          { role: "system", content: systemPrompt + "\n Ensure your array is wrapped inside a root object property like {\"testCases\": [...]} so it's a valid JSON Object." },
+          { role: "user", content: requirements }
+        ],
+        stream: false
       });
-      return response.data.response;
+      const rawContent = response.data.message.content;
+      try {
+          let parsed = JSON.parse(rawContent);
+          if (parsed.testCases) return JSON.stringify(parsed.testCases);
+          if (Array.isArray(parsed)) return JSON.stringify(parsed);
+          return rawContent;
+      } catch(e) {
+          // Fallback: If model hallucinates conversation before JSON, regex extract the array
+          const arrMatch = rawContent.match(/\[[\s\S]*\]/);
+          if (arrMatch) {
+              try {
+                  const extracted = JSON.parse(arrMatch[0]);
+                  return JSON.stringify(extracted);
+              } catch(err) {
+                  return rawContent;
+              }
+          }
+          return rawContent;
+      }
     }
     
     if (activeProvider === 'groq') {

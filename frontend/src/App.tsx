@@ -58,7 +58,11 @@ function App() {
       } else {
         // Try to parse the JSON returned from backend natively into exact array structure
         try {
-          const parsed = typeof data.testCases === 'string' ? JSON.parse(data.testCases) : data.testCases;
+          let rawData = typeof data.testCases === 'string' ? data.testCases : JSON.stringify(data.testCases);
+          // Strip out markdown formatting that some local Ollama models leak
+          rawData = rawData.replace(/```json/g, '').replace(/```/g, '').trim();
+          
+          const parsed = JSON.parse(rawData);
           setTestCases(Array.isArray(parsed) ? parsed : []);
           
           // Add to history
